@@ -5,6 +5,8 @@
 
 **Ойынды ашу (тіркелусіз, кез келген құрылғыда):** https://yesnaz1985-creator.github.io/historical-puzzle/
 
+**Презентация (зум, интернетсіз де ашылады):** https://yesnaz1985-creator.github.io/historical-puzzle/prezentaciya.html
+
 **Интернетсіз нұсқаны жүктеп алу:** https://github.com/yesnaz1985-creator/historical-puzzle/raw/main/Tarihi-pazl-offline.html
 — файлды компьютерге сақтап, Chrome-да ашыңыз. Интернет қажет емес.
 
