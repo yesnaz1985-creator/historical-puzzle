@@ -658,6 +658,8 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .stg-n{font-weight:900;color:var(--gold2);margin-right:4px;font-size:14px}
 .sp{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--bg2);color:var(--muted)}
 .sp.now{background:var(--gold);color:#162338}.sp.done{background:#2fb46c40;color:#7ff0ac}
+.cjump{display:inline-flex;gap:6px;align-items:center;padding:0 6px;background:#00000055;border-radius:999px;height:44px}.cjump .sp{width:32px;height:32px;font-size:15px}
+button.sp{border:0;cursor:pointer;padding:0;font-family:inherit;transition:transform .15s,box-shadow .15s}button.sp:hover{transform:scale(1.15);box-shadow:0 0 0 2px var(--gold2)}
 .scores{display:flex;gap:8px;flex:1;justify-content:center;flex-wrap:wrap;min-width:0}
 .sc{display:flex;align-items:center;gap:8px;border:2px solid transparent;background:var(--panel);border-radius:14px;padding:4px 12px 4px 6px;transition:all .2s}
 .sc.active{border-color:var(--tc);box-shadow:0 0 16px color-mix(in srgb,var(--tc) 60%,transparent)}
@@ -1850,7 +1852,7 @@ const ACTIONS = {
    ========================================================= */
 Object.assign(I18N.kk, {
   turn: "Кезек", pickCell: "ұяшық таңдайды", answering: "Жауап береді",
-  ok: "Дұрыс", bad: "Қате", show: "Жауапты көрсету", hide: "Жасыру",
+  ok: "Дұрыс", bad: "Қате", show: "Жауапты көрсету", hide: "Жасыру", jumpHint: "осы кезеңге өту",
   okBig: "Дұрыс!", badBig: "Қате", correctAnswer: "Дұрыс жауап",
   cardGot: "Карточка-кілт командаға қосылды", noCard: "Карточка берілмейді — бірақ жауапты есте сақтаңдар!",
   backBoard: "Алаңға оралу", nextStage: "Келесі кезең", undo: "Болдырмау", exit: "Мәзір",
@@ -1867,7 +1869,7 @@ Object.assign(I18N.kk, {
 });
 Object.assign(I18N.ru, {
   turn: "Ход", pickCell: "выбирает ячейку", answering: "Отвечает",
-  ok: "Верно", bad: "Неверно", show: "Показать ответ", hide: "Скрыть",
+  ok: "Верно", bad: "Неверно", show: "Показать ответ", hide: "Скрыть", jumpHint: "перейти к этому этапу",
   okBig: "Верно!", badBig: "Неверно", correctAnswer: "Верный ответ",
   cardGot: "Карточка-ключ добавлена команде", noCard: "Карточка не выдаётся — но ответ запомните!",
   backBoard: "Вернуться к полю", nextStage: "Следующий этап", undo: "Отменить", exit: "Меню",
@@ -1966,7 +1968,7 @@ const timerCtl = () => `<div class="tctl"><button class="tbtn" id="tPlay" data-a
 /* ---------- общие части экрана игры ---------- */
 function teamChip(i, extra = "") { const tm = S.teams[i]; return `<span class="tchip ${extra}" style="--tc:${esc(tm.color)}">${esc(tm.emoji)} ${esc(tm.name)}</span>`; }
 function playBar() {
-  const st = [1, 2, 3, 4].map(n => `<span class="sp ${n === S.stage ? "now" : n < S.stage ? "done" : ""}">${n}</span>`).join("");
+  const st = [1, 2, 3, 4].map(n => `<button class="sp ${n === S.stage ? "now" : n < S.stage ? "done" : ""}" data-act="jumpStage" data-arg="${n}" title="${esc(t("stageN", n))}: ${esc(t("stages")[n - 1])} — ${esc(t("jumpHint"))}">${n}</button>`).join("");
   const teams = S.teams.map((tm, i) => `<button class="sc ${(S.view === "board" && S.stage === 1 && i === S.turn) || (S.view === "trapBoard" && S.trap && S.trap.chooser === i) ? "active" : ""}" style="--tc:${esc(tm.color)}" data-act="folder" data-arg="${i}" title="${esc(t("folder"))}">
       <span class="se">${esc(tm.emoji)}</span><span class="sn">${esc(tm.name)}<small>📁 ${S.cards.filter(c => c.team === i).length}</small></span><b>${tm.score}</b></button>`).join("");
   const dots = Array.from({ length: 12 }, (_, i) => `<i class="${i < pieces() ? "on" : ""}"></i>`).join("");
@@ -2146,6 +2148,17 @@ Object.assign(ACTIONS, {
   }),
   backBoard: () => act(() => { S.view = "board"; S.q = null; S.fresh = -1; }),
   endStage: () => act(() => { S.summaryOf = S.stage; S.timer = null; S.view = "summary"; }),
+  // демонстрация: с любого места — на любой тур (номера туров в верхней панели)
+  jumpStage: (el) => act(() => {
+    const n = +el.dataset.arg;
+    S.timer = null; S.q = null; S.fresh = -1;
+    if (S.stage === 4 && S.bet && S.bet.locked && !S.bet.applied) S.teams.forEach((tm, i) => { tm.score += S.bet.bets[i].v; }); // вернуть ставки, если финал прерван
+    S.stage = n; S.complete = false;
+    if (n === 1) S.view = "board";
+    if (n === 2) { if (S.cap) { S.cap.team = null; S.cap.ended = false; } S.view = "capPick"; }
+    if (n === 3) { if (!S.trap) initTrap(); S.trap.q = null; S.trap.pick = null; if (S.trap.chooser == null) S.trap.chooser = lowestChooser(); S.view = "trapBoard"; }
+    if (n === 4) { initBet(); S.view = "fTable"; }
+  }),
   goStage: (el) => act(() => { S.stage = +el.dataset.arg; if (S.stage === 2) S.view = "capPick"; if (S.stage === 3) { initTrap(); S.view = "trapBoard"; } }),
   capTeam: (el) => act(() => {
     const i = +el.dataset.arg; S.cap = { ...S.cap, team: i, queue: [...capSet(i)], found: [], passed: [], ended: false, reason: null };
@@ -2393,7 +2406,7 @@ function fWinner() {
     <div class="cnames">${win.map(w => `<div class="cname" style="--c:${esc(w.color)}"><span>${esc(w.emoji)}</span>${esc(w.name)}</div>`).join("")}</div>
     <div class="cscore">${top} ${esc(t("pts1"))}</div>
     <div class="cfinal"><b>${esc(fx("finalTable"))}</b>${order.map(({ tm }, k) => `<span style="--tc:${esc(tm.color)}">${k + 1}. ${esc(tm.emoji)} ${esc(tm.name)} — <b>${tm.score}</b></span>`).join("")}</div>
-    <div class="row cbtns"><button class="btn primary lg" data-act="home">${esc(fx("toMenu"))}</button><button class="btn lg" data-act="startGame" data-arg="${esc(G.id)}">${esc(fx("newRound"))}</button></div></div>`;
+    <div class="row cbtns"><button class="btn primary lg" data-act="home">${esc(fx("toMenu"))}</button><button class="btn lg" data-act="startGame" data-arg="${esc(G.id)}">${esc(fx("newRound"))}</button><span class="cjump">${[1, 2, 3, 4].map(n => `<button class="sp" data-act="jumpStage" data-arg="${n}" title="${esc(t("stageN", n))}: ${esc(t("stages")[n - 1])} — ${esc(t("jumpHint"))}">${n}</button>`).join("")}</span></div></div>`;
 }
 const FINAL_VIEWS = { fTable, fBets, fReveal, fQuestion, fTimer, fAnswers, fResult, fWinner };
 
